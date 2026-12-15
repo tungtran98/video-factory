@@ -235,14 +235,25 @@ def sensitive(query: str, title: str) -> bool:
     return any(w in t and w not in q for w in SENSITIVE)
 
 
+_last_call = [0.0]
+MIN_GAP = 1.0  # seconds between Wikimedia requests: bursts get 429 and long back-offs
+
+
 def _commons_get(url: str, **kw) -> requests.Response:
-    """GET with polite backoff: Wikimedia answers 429 when requests come too fast."""
+    """GET with polite pacing and backoff: Wikimedia answers 429 when requests come too fast."""
     for attempt in range(5):
+        wait = _last_call[0] + MIN_GAP - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _last_call[0] = time.time()
         r = requests.get(url, headers=COMMONS_UA, timeout=60, **kw)
         if r.status_code not in (429, 500, 502, 503, 504):
             r.raise_for_status()
             return r
-        time.sleep(float(r.headers.get("Retry-After") or 0) or 5 * 2 ** attempt)
+        wait = float(r.headers.get("Retry-After") or 0) or 5 * 2 ** attempt
+        if wait > 60:  # a 10-minute block on one file: give up on it, the caller tries the next image
+            break
+        time.sleep(wait)
     r.raise_for_status()
     return r
 
@@ -263,8 +274,26 @@ def commons_search(query: str, limit: int = 12) -> list[dict]:
             continue
         if min(h["width"], h["height"]) < 500 or not relevant(query, h["title"]) or sensitive(query, h["title"]):
             continue
-        out.append({k: h[k] for k in ("title", "url", "license", "author", "page")})
+        out.append({**{k: h[k] for k in ("title", "license", "author", "page")}, "url": _scaled_url(h),
+                    "orig_url": h["url"]})
     return out
+
+
+THUMB_STEPS = (1920, 1280, 960, 500)  # the only widths Wikimedia serves for non-browser clients
+
+
+def _scaled_url(h: dict) -> str:
+    """Wikimedia rate-limits original files hard (429 with a 10-minute wait) but serves standard thumbnail
+    sizes freely: ask for the largest standard width below the original."""
+    url = h["url"].split("?")[0]
+    if "/thumb/" in url or "upload.wikimedia.org/wikipedia/commons/" not in url:
+        return h["url"]
+    width = next((w for w in THUMB_STEPS if w < h.get("width", 0)), None)
+    if not width:
+        return h["url"]
+    head, name = url.rsplit("/", 1)
+    head = head.replace("/wikipedia/commons/", "/wikipedia/commons/thumb/", 1)
+    return f"{head}/{name}/{width}px-{name}"
 
 
 def _commons_raw(query: str, limit: int) -> list[dict]:
@@ -343,6 +372,9 @@ def archive_raw(queries: list[str], avoid: set[str]) -> tuple[Path, dict]:
                 continue
             ext = ".png" if h["url"].split("?")[0].lower().endswith(".png") else ".jpg"
             out = ARCHIVE_CACHE / (hashlib.sha1(h["url"].encode()).hexdigest()[:16] + ext)
+            older = ARCHIVE_CACHE / (hashlib.sha1(h.get("orig_url", h["url"]).encode()).hexdigest()[:16] + ext)
+            if not out.exists() and older.exists():
+                out = older  # downloaded before under its original URL
             if not out.exists():
                 try:
                     out.write_bytes(_commons_get(h["url"]).content)

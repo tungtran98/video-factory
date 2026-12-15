@@ -11,7 +11,7 @@
   .bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
   .blur { filter: blur(28px) brightness(0.45); transform: scale(1.15); }
   .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 55%, rgba(0,0,0,.6) 100%); }
-  .headline { left: 5%; right: 5%; text-align: center; font-weight: 900; line-height: 1.08; letter-spacing: .5px;
+  .headline { left: 5%; right: 5%; text-align: center; font-weight: 900; line-height: 1.2; letter-spacing: .5px;
               text-shadow: 0 4px 0 rgba(0,0,0,.55), 0 0 24px rgba(0,0,0,.55); }
   .headline .l0 { color: #fff; } .headline .l1 { color: #FFC928; }
   .callout { background: rgba(18,18,18,.82); border: 4px solid #FFC928; color: #fff; padding: 10px 22px; font-weight: 900;
@@ -169,6 +169,8 @@ const BUILD = {
   stamp(d, root) {
     const box = el("div", "abs stamp", root, { left: (d.x ?? 0.5) * 100 + "%", top: (d.y ?? 0.45) * 100 + "%", fontSize: (d.size || 120) + "px" });
     box.textContent = d.text;
+    box.style.whiteSpace = "nowrap";
+    for (let fs = d.size || 120; box.offsetWidth > 0.86 * W && fs > 40; fs -= 6) box.style.fontSize = fs + "px";
     const at = d.at || 0;
     return t => {
       const p = prog(t, at, 0.25);
@@ -200,11 +202,57 @@ const BUILD = {
   },
 };
 
-function captions(words) {
+// Keep body elements apart and out of the caption band: measured on the scene's final frame, where every
+// element is visible, then later elements are nudged below (or above) whatever they would cover.
+const MOVABLE = new Set(["text", "counter", "stamp", "callout", "polaroid"]);
+function layout(S) {
+  const dur = S.sc.end - S.sc.start;
+  S.root.style.display = "block";
+  S.ups.forEach(u => u(dur - 0.01));
+  const band = W < H ? [0.69 * H, 0.84 * H] : [0.80 * H, 0.94 * H];
+  const top0 = (W < H ? 0.22 : 0.20) * H;
+  const rectOf = ns => {
+    const rs = ns.filter(n => n.getBoundingClientRect).map(n => n.getBoundingClientRect()).filter(r => r.width && r.height);
+    if (!rs.length) return null;
+    return { x0: Math.min(...rs.map(r => r.left)), x1: Math.max(...rs.map(r => r.right)),
+             y0: Math.min(...rs.map(r => r.top)), y1: Math.max(...rs.map(r => r.bottom)) };
+  };
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const order = S.sc.elements.map((d, i) => i).filter(i => MOVABLE.has(S.sc.elements[i].type) && !S.sc.elements[i].target)
+    .sort((a, b) => (S.sc.elements[a].at || 0) - (S.sc.elements[b].at || 0));
+  const placed = [];
+  for (const i of order) {
+    const ns = S.nodes[i].filter(n => n.style);
+    let r = rectOf(ns);
+    if (!r) continue;
+    const h = r.y1 - r.y0;
+    const blocks = [...placed, { x0: 0, x1: W, y0: band[0], y1: band[1] }];
+    let y = r.y0, ok = false;
+    for (let k = 0; k < 6; k++) {
+      const c = blocks.filter(b => hit({ ...r, y0: y, y1: y + h }, b));
+      if (!c.length) { ok = true; break; }
+      const below = Math.max(...c.map(b => b.y1)) + 12;
+      y = below + h <= band[0] ? below : Math.min(...c.map(b => b.y0)) - h - 12;
+      if (y < top0) break;
+    }
+    if (!ok) {  // no free space: keep it clear of the captions and let it replace what it would cover
+      y = Math.max(top0, Math.min(r.y0, band[0] - h - 12));
+      const at = S.sc.elements[i].at || 0;
+      for (const p of placed) if (hit({ ...r, y0: y, y1: y + h }, p)) S.hide[p.i] = Math.min(S.hide[p.i] ?? 1e9, at);
+    }
+    const dy = y - r.y0;
+    if (dy) ns.forEach(n => { n.style.top = (n.offsetTop + dy) + "px"; });
+    placed.push({ ...r, y0: y, y1: y + h, i });
+  }
+  S.root.style.display = "none";
+}
+
+function captions(words, per) {
+  per = per || (W < H ? 3 : 5);
   const chunks = []; let cur = [];
   for (const w of words) {
     cur.push(w);
-    if (cur.length >= (W < H ? 3 : 5) || /[.,!?;:]$/.test(w.w)) { chunks.push(cur); cur = []; }
+    if (cur.length >= per || /[.,!?;:]$/.test(w.w)) { chunks.push(cur); cur = []; }
   }
   if (cur.length) chunks.push(cur);
   const box = el("div", "cap-line", document.getElementById("stage"), { top: (W < H ? 0.72 : 0.82) * 100 + "%", fontSize: (W < H ? 76 : 60) + "px" });
@@ -224,12 +272,19 @@ window.init = async function (spec) {
   for (const sc of spec.scenes) {
     const root = el("div", "scene", stage);
     const dur = sc.end - sc.start;
-    const ups = (sc.elements || []).map(d => (BUILD[d.type] || BUILD.text)(d, root, dur));
-    SCENES.push({ sc, root, ups });
+    const nodes = [];
+    const ups = (sc.elements || []).map(d => {
+      const before = root.children.length;
+      const up = (BUILD[d.type] || BUILD.text)(d, root, dur);
+      nodes.push([...root.children].slice(before));
+      return up;
+    });
+    SCENES.push({ sc, root, ups, nodes, hide: {} });
   }
   if (spec.brand) { const b = el("div", "brand", stage, { fontSize: (W < H ? 34 : 28) + "px" }); b.textContent = spec.brand; }
-  if (spec.words) CAP = captions(spec.words);
+  if (spec.words) CAP = captions(spec.words, spec.capWords);
   await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  for (const S of SCENES) layout(S);
   return true;
 };
 
@@ -243,6 +298,11 @@ window.renderAt = function (t) {
     root.style.opacity = clamp((t - (sc.start - FADE)) / FADE);
     const lt = t - sc.start;
     for (const u of ups) u(lt);
+    for (const [i, at] of Object.entries(S.hide)) {
+      if (lt < at) continue;
+      const o = clamp(1 - (lt - at) / 0.2);
+      S.nodes[i].forEach(n => { if (n.style) n.style.opacity = Math.min(+(n.style.opacity || 1), o); });
+    }
   }
   if (CAP) CAP(t);
   return true;

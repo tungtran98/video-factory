@@ -1,0 +1,3 @@
+# YYYY-MM-DD token: rebuild that day's video once per token (keeps the script)
+2026-12-16 layout-v2
+2026-12-17 layout-v2

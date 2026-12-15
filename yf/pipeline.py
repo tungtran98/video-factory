@@ -311,6 +311,7 @@ def run_daily(cfg: dict, upload_enabled: bool = True, log=print, run_date: dt.da
         write_json(state_path, state)
 
     render.BRAND = cfg["channel"].get("brand", render.BRAND)
+    render.CAPTION_WORDS = 5 if cfg["channel"].get("language") == "vi" else 0  # Vietnamese words are syllables
     try:
         profile = ensure_channel(cfg, log)
         history = read_json(HISTORY, [])

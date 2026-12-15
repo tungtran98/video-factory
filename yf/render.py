@@ -121,6 +121,7 @@ def _encode_cut(c: dict, dst: Path, w: int, h: int) -> None:
 
 
 BRAND = "Paper Empires"  # set per channel by the pipeline
+CAPTION_WORDS = 0  # words per caption chunk in motion videos; 0 = engine default (3 portrait, 5 landscape)
 
 
 def _norm(t: str) -> str:
@@ -179,6 +180,8 @@ def render_motion(scenes: list[dict], out: Path, work: Path, portrait: bool, log
     w, h = (1080, 1920) if portrait else (1920, 1080)
     total = round(offsets[-1] + scenes[-1]["duration"] + GAP, 2)
     spec = {"w": w, "h": h, "duration": total, "brand": BRAND, "scenes": spec_scenes, "words": words}
+    if CAPTION_WORDS:
+        spec["capWords"] = CAPTION_WORDS
     (work / "motion.json").write_text(json.dumps(spec), encoding="utf-8")
     return motion.render(spec, narration, out, fps=30, log=log)
 

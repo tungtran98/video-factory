@@ -65,7 +65,7 @@ def unpack(src: Path) -> int:
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         members = [m for m in tar.getmembers() if m.isfile() and not m.name.startswith(("/", ".."))
                    and ".." not in Path(m.name).parts]
-        tar.extractall(ROOT, members=members)
+        tar.extractall(ROOT, members=members, filter="data")
     return len(members)
 
 

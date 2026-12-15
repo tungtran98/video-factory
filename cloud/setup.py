@@ -140,7 +140,7 @@ def main() -> None:
         print("  da tat lich tren laptop")
 
     print(f"\nXONG. Kho code: https://github.com/{login}/{REPO}")
-    print("May chu GitHub se tu chay: YouTube 08:40, TikTok 16:00 (gio Viet Nam) moi ngay.")
+    print("May chu GitHub se tu chay: YouTube 08:40, TikTok 13:00 (gio Viet Nam) moi ngay.")
 
 
 if __name__ == "__main__":

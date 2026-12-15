@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .env import DATA, load_config, read_json, write_json
+from .env import DATA, PROFILE, ROOT, load_config, read_json, write_json
 
 LEAD_DAYS = 7
 MAX_PER_DAY = 3
@@ -49,6 +49,29 @@ NOTES = """Huong dan (5-10 phut):
 3. Voi moi video: keo file .mp4 vao, dan noi dung file _mo-ta.txt cung ten vao o mo ta,
    bat "Len lich" (Schedule) va chon dung ngay gio ghi trong ten file, roi bam Len lich.
 """
+
+
+def redo(log=print) -> int:
+    """Re-render runs listed in cloud/redo-<profile>.txt ("YYYY-MM-DD token" per line), each token once:
+    the script is kept, the video is rebuilt and replaces the old file in its weekly release."""
+    f = ROOT / "cloud" / f"redo-{PROFILE or 'youtube'}.txt"
+    n = 0
+    for line in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
+        parts = line.split()
+        if len(parts) < 2 or line.startswith("#"):
+            continue
+        path = DATA / "runs" / parts[0] / "run.json"
+        state = read_json(path, {})
+        if not state.get("script") or state.get("redo_token") == parts[1]:
+            continue
+        release = (state.get("steps") or {}).get("long", {}).get("release")
+        state["steps"], state["status"], state["redo_token"] = {}, "running", parts[1]
+        if release:
+            state["prev_release"] = release
+        write_json(path, state)
+        log(f"redo: {parts[0]} will be rebuilt")
+        n += 1
+    return n
 
 
 def plan(today: dt.date | None = None) -> list[dt.date]:
@@ -100,6 +123,7 @@ if __name__ == "__main__":
     from .env import load_env
     load_env()
     if sys.argv[1:] == ["plan"]:
+        redo(log=lambda m: print(m, file=sys.stderr))
         print("\n".join(d.isoformat() for d in plan()))
     else:
         print(f"added {publish()} video(s)")
