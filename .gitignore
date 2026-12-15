@@ -1,0 +1,12 @@
+.env
+secrets/
+data/
+__pycache__/
+.pytest_cache/
+*.pyc
+data-*/
+*.out
+MG_MUSE/
+*.zip
+state-*.bin
+app-icon-tiktok.jpg

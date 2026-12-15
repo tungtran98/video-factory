@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper Empires - TikTok sign-in</title>
+<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:640px;margin:60px auto;padding:0 20px;color:#222}
+code{display:block;word-break:break-all;background:#f3f3f3;padding:14px;border-radius:8px;font-size:15px}
+button{margin-top:14px;padding:12px 22px;font-size:16px;border:0;border-radius:8px;background:#fe2c55;color:#fff;cursor:pointer}</style>
+</head><body>
+<h2>TikTok sign-in</h2>
+<p id="msg">Copy the code below and paste it into the factory window on your computer.</p>
+<code id="code">...</code>
+<button onclick="navigator.clipboard.writeText(location.href);this.textContent='Copied'">Copy</button>
+<script>
+const q = new URLSearchParams(location.search);
+// Sign-in started from the Studio app on the owner's computer: hand the result back to it.
+if ((q.get("state") || "").startsWith("studio-")) location.replace("http://127.0.0.1:8765/callback" + location.search);
+document.getElementById("code").textContent = q.get("code") ? location.href : ("Error: " + (q.get("error_description") || q.get("error") || "no code"));
+</script>
+</body></html>

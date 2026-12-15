@@ -1,0 +1,52 @@
+name: TikTok daily
+on:
+  schedule:
+    - cron: "0 6 * * *"   # 13:00 Vietnam time (UTC+7)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tiktok
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q -r requirements.txt
+          python -m playwright install --with-deps chromium
+          npm install -g -s @anthropic-ai/claude-code
+      - uses: actions/cache@v4
+        with:
+          path: data-tiktok-vi/cache/archive
+          key: archive-tiktok-${{ github.run_id }}
+          restore-keys: archive-tiktok-
+      - name: Produce and publish
+        run: bash cloud/run.sh "tiktok-vi"
+        env:
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REDIRECT_URI: ${{ secrets.TIKTOK_REDIRECT_URI }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-tiktok
+          path: data-tiktok-vi/logs
+          retention-days: 7

@@ -1,0 +1,167 @@
+{
+  "channel": {
+    "language": "vi",
+    "region": "VN",
+    "platform": "TikTok",
+    "brand": "Giải Mã Công Trình",
+    "niche": "Giải mã công trình, kỳ quan và siêu dự án của Việt Nam và thế giới: người ta đã xây, đào, dựng, vận hành nó như thế nào (cầu, hầm, tòa nhà chọc trời, đập thủy điện, sân bay, metro, kỳ quan cổ đại, địa đạo, tàu, cỗ máy khổng lồ). Mỗi video trả lời một câu hỏi 'làm sao họ làm được?'",
+    "niche_fallback": "Giải mã các công trình và kỳ quan nổi tiếng: người ta đã xây chúng như thế nào",
+    "name": "Giải Mã Công Trình"
+  },
+  "niche_scan": {
+    "days": 60,
+    "rpm_weight_assumption": {
+      "high": 2.0,
+      "mid": 1.0,
+      "low": 0.5
+    },
+    "seeds": [
+      {
+        "name": "Animated business and money history",
+        "rpm_tier": "high",
+        "queries": [
+          "history of company animated",
+          "animated history of money"
+        ]
+      },
+      {
+        "name": "Animated country history summaries",
+        "rpm_tier": "mid",
+        "queries": [
+          "history of every country animated",
+          "years of history in minutes animated"
+        ]
+      },
+      {
+        "name": "Money psychology and personal finance stories",
+        "rpm_tier": "high",
+        "queries": [
+          "why most people stay poor",
+          "money habits of the rich explained"
+        ]
+      },
+      {
+        "name": "Business rise and fall stories",
+        "rpm_tier": "high",
+        "queries": [
+          "rise and fall of a company",
+          "how this company collapsed"
+        ]
+      },
+      {
+        "name": "Technology explained",
+        "rpm_tier": "high",
+        "queries": [
+          "how this technology actually works",
+          "future technology explained"
+        ]
+      },
+      {
+        "name": "Economy and real estate explained",
+        "rpm_tier": "high",
+        "queries": [
+          "economy explained documentary",
+          "why housing is so expensive"
+        ]
+      },
+      {
+        "name": "Luxury and billionaire lifestyle",
+        "rpm_tier": "high",
+        "queries": [
+          "inside billionaire lifestyle",
+          "most expensive things in the world"
+        ]
+      },
+      {
+        "name": "Psychology and human behavior",
+        "rpm_tier": "mid",
+        "queries": [
+          "psychology of human behavior explained",
+          "dark psychology tricks"
+        ]
+      },
+      {
+        "name": "History mysteries",
+        "rpm_tier": "mid",
+        "queries": [
+          "unsolved history mysteries",
+          "lost ancient civilization documentary"
+        ]
+      },
+      {
+        "name": "Space and science",
+        "rpm_tier": "mid",
+        "queries": [
+          "universe explained documentary",
+          "what scientists just discovered space"
+        ]
+      },
+      {
+        "name": "Geography and countries explained",
+        "rpm_tier": "mid",
+        "queries": [
+          "why this country is so rich",
+          "geography explained"
+        ]
+      },
+      {
+        "name": "Stoicism and self improvement",
+        "rpm_tier": "mid",
+        "queries": [
+          "stoicism lessons",
+          "habits that changed my life explained"
+        ]
+      },
+      {
+        "name": "Nature and animals",
+        "rpm_tier": "low",
+        "queries": [
+          "deep sea creatures documentary",
+          "most dangerous animals in the world"
+        ]
+      }
+    ]
+  },
+  "production": {
+    "target_minutes": 2.5,
+    "words_per_minute": 190,
+    "shorts_per_long": 0,
+    "cut_seconds_long": 4.5,
+    "cut_seconds_short": 2.5,
+    "caption_words_long": 3,
+    "caption_words_short": 3,
+    "music": true,
+    "format": "vertical"
+  },
+  "voice": {
+    "name": "vi-VN-NamMinhNeural",
+    "rate": "+8%"
+  },
+  "quality": {
+    "min_each": 7,
+    "min_average": 7.5,
+    "floor_each": 5,
+    "floor_average": 6,
+    "max_rewrites": 2
+  },
+  "llm": {
+    "model": null,
+    "timeout": 900
+  },
+  "upload": {
+    "enabled": false,
+    "provider": "tiktok",
+    "mode": "weekly",
+    "privacy": "PUBLIC_TO_EVERYONE",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "long_time": "19:00",
+    "shorts_times": []
+  },
+  "style": {
+    "kind": "motion",
+    "seed": 4242,
+    "art_prompt": "Flat 2D cartoon illustration for an educational history animation, bold clean outlines, cute chibi characters with big expressive faces, bright saturated colors, simple uncluttered background, cinematic composition, no text, no letters, no watermark.",
+    "scene_model": "bytedance/seedream/v5/flash/text-to-image",
+    "thumbnail_model": "google/nano-banana-3"
+  }
+}

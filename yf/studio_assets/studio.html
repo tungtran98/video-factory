@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Empires Uploader - Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f4f5f7; color: #161823; }
+  header { background: #0e1b33; color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header span { color: #f0bd40; font-size: 14px; }
+  main { max-width: 1040px; margin: 24px auto; padding: 0 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px 24px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .creator { display: flex; align-items: center; gap: 14px; }
+  .creator img { width: 56px; height: 56px; border-radius: 50%; }
+  .creator b { font-size: 18px; }
+  .muted { color: #6b6e78; font-size: 14px; }
+  button { font: inherit; padding: 10px 20px; border-radius: 8px; border: 0; cursor: pointer; }
+  .primary { background: #fe2c55; color: #fff; font-weight: 600; }
+  .primary:disabled { background: #f3b3c0; cursor: not-allowed; }
+  .ghost { background: #eef0f3; }
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 24px; }
+  video { width: 100%; border-radius: 10px; background: #000; max-height: 520px; }
+  label.row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  label.row.disabled { color: #a0a3ab; }
+  textarea { width: 100%; min-height: 110px; font: inherit; padding: 10px; border-radius: 8px; border: 1px solid #d0d3da; }
+  select { font: inherit; padding: 9px; border-radius: 8px; border: 1px solid #d0d3da; min-width: 260px; }
+  h3 { margin: 18px 0 6px; font-size: 15px; }
+  .note { background: #fff7e0; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
+  .ok { background: #e7f7ee; border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+  .err { background: #fdecee; border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+  .pick { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pick button.active { background: #161823; color: #fff; }
+  a { color: #fe2c55; }
+</style>
+</head>
+<body>
+<header><h1>Paper Empires Uploader</h1><span>Studio: post your channel's videos to TikTok</span></header>
+<main>
+  <div class="card" id="account">Loading...</div>
+  <div id="composer" hidden>
+    <div class="card">
+      <div class="pick" id="videos"></div>
+      <div class="grid">
+        <div><video id="preview" controls playsinline></video><div class="muted" id="dur"></div></div>
+        <div>
+          <h3>Caption</h3>
+          <textarea id="caption" maxlength="2200"></textarea>
+
+          <h3>Who can view this video</h3>
+          <select id="privacy"><option value="" selected disabled>Select privacy</option></select>
+
+          <h3>Allow users to</h3>
+          <label class="row" id="row-comment"><input type="checkbox" id="allow_comment"> Comment</label>
+          <label class="row" id="row-duet"><input type="checkbox" id="allow_duet"> Duet</label>
+          <label class="row" id="row-stitch"><input type="checkbox" id="allow_stitch"> Stitch</label>
+
+          <h3>Disclose video content</h3>
+          <label class="row"><input type="checkbox" id="disclose"> This video promotes a brand, product or service</label>
+          <div id="disclose-opts" hidden>
+            <label class="row"><input type="checkbox" id="brand_organic"> Your brand <span class="muted">(you are promoting yourself or your own business)</span></label>
+            <label class="row"><input type="checkbox" id="brand_content"> Branded content <span class="muted">(you are promoting another brand or a third party)</span></label>
+            <div class="note" id="disclose-note"></div>
+          </div>
+
+          <p class="muted" id="declaration"></p>
+          <button class="primary" id="post" disabled>Post to TikTok</button>
+          <div id="result"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Scheduled posting</h3>
+      <p class="muted">Each day the factory produces one new video for this channel. With your consent below, it posts each new video at 19:00 (Vietnam time) using the caption written for it and the privacy, interaction and disclosure settings selected above. You can turn this off at any time here.</p>
+      <label class="row"><input type="checkbox" id="auto"> I agree to post each new daily video to my TikTok account automatically with these settings</label>
+      <button class="ghost" id="save">Save schedule</button>
+      <div id="saved"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const PRIVACY_LABEL = { PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me" };
+const MUSIC = '<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank">Music Usage Confirmation</a>';
+const BC = '<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank">Branded Content Policy</a>';
+let S = null, current = null;
+
+async function load() {
+  S = await (await fetch("/api/state")).json();
+  if (!S.connected) {
+    $("account").innerHTML = '<b>Connect your TikTok account</b><p class="muted">Sign in with TikTok to post the channel\'s videos.' +
+      (S.error ? " (" + S.error + ")" : "") + '</p><button class="primary" onclick="location.href=\'/connect\'">Continue with TikTok</button>';
+    return;
+  }
+  const c = S.creator;
+  $("account").innerHTML = `<div class="creator"><img src="${c.creator_avatar_url}" alt=""><div><b>${c.creator_nickname}</b>
+    <div class="muted">@${c.creator_username} · connected</div></div></div>`;
+  $("composer").hidden = false;
+  for (const p of c.privacy_level_options) $("privacy").add(new Option(PRIVACY_LABEL[p] || p, p));
+  for (const [k, dis] of [["comment", c.comment_disabled], ["duet", c.duet_disabled], ["stitch", c.stitch_disabled]]) {
+    if (dis) { $("allow_" + k).disabled = true; $("row-" + k).classList.add("disabled"); }
+  }
+  const box = $("videos");
+  if (!S.videos.length) box.innerHTML = '<span class="muted">No videos produced yet.</span>';
+  S.videos.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.className = "ghost"; b.textContent = v.run + (v.posted ? " (posted)" : "");
+    b.onclick = () => pick(v, b); box.appendChild(b);
+    if (i === 0) pick(v, b);
+  });
+  const st = S.settings || {};
+  $("auto").checked = !!st.auto;
+  update();
+}
+
+function pick(v, btn) {
+  current = v;
+  document.querySelectorAll("#videos button").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  $("preview").src = "/video/" + v.run;
+  $("caption").value = v.caption;
+  const max = S.creator.max_video_post_duration_sec;
+  $("dur").textContent = `Length ${Math.round(v.seconds || 0)} s · your account allows up to ${max} s`;
+  $("result").innerHTML = "";
+  update();
+}
+
+function update() {
+  const disclose = $("disclose").checked;
+  $("disclose-opts").hidden = !disclose;
+  const bc = disclose && $("brand_content").checked, own = disclose && $("brand_organic").checked;
+  const selfOnly = $("privacy").querySelector('option[value="SELF_ONLY"]');
+  if (selfOnly) selfOnly.disabled = bc;
+  if (bc && $("privacy").value === "SELF_ONLY") $("privacy").value = "";
+  $("disclose-note").textContent = bc ? 'Your video will be labeled "Paid partnership". Branded content visibility cannot be set to private.'
+    : own ? 'Your video will be labeled "Promotional content".' : "You need to indicate if your content promotes yourself, a third party, or both.";
+  $("declaration").innerHTML = bc ? `By posting, you agree to TikTok's ${BC} and ${MUSIC}.` : `By posting, you agree to TikTok's ${MUSIC}.`;
+  const tooLong = current && S && current.seconds > S.creator.max_video_post_duration_sec;
+  $("post").disabled = !current || !$("privacy").value || (disclose && !bc && !own) || tooLong;
+  $("post").title = disclose && !bc && !own ? "You need to indicate if your content promotes yourself, a third party, or both." : "";
+}
+
+function choices() {
+  const d = $("disclose").checked;
+  return { privacy: $("privacy").value, allow_comment: $("allow_comment").checked, allow_duet: $("allow_duet").checked,
+           allow_stitch: $("allow_stitch").checked, brand_content: d && $("brand_content").checked, brand_organic: d && $("brand_organic").checked };
+}
+
+async function post() {
+  $("post").disabled = true;
+  $("result").innerHTML = '<div class="ok">Uploading...</div>';
+  const r = await (await fetch("/api/post", { method: "POST", body: JSON.stringify({ run: current.run, caption: $("caption").value, ...choices() }) })).json();
+  if (r.error) { $("result").innerHTML = `<div class="err">${r.error}</div>`; update(); return; }
+  $("result").innerHTML = '<div class="ok">Posted. It may take a few minutes for the video to be processed and appear on your profile.</div>';
+  for (let i = 0; i < 20; i++) {
+    await new Promise(res => setTimeout(res, 5000));
+    const s = await (await fetch("/api/status?id=" + encodeURIComponent(r.publish_id))).json();
+    if (s.status === "PUBLISH_COMPLETE") { $("result").innerHTML = '<div class="ok">Published to your TikTok profile.</div>'; break; }
+    if (s.status === "FAILED") { $("result").innerHTML = `<div class="err">TikTok could not publish the video: ${s.fail_reason}</div>`; break; }
+  }
+}
+
+async function save() {
+  const body = { auto: $("auto").checked, ...choices() };
+  if (body.auto && !body.privacy) { $("saved").innerHTML = '<div class="err">Select who can view the videos first.</div>'; return; }
+  const r = await (await fetch("/api/settings", { method: "POST", body: JSON.stringify(body) })).json();
+  $("saved").innerHTML = r.error ? `<div class="err">${r.error}</div>`
+    : `<div class="ok">${body.auto ? "Scheduled posting is on." : "Scheduled posting is off. New videos go to your TikTok drafts."}</div>`;
+}
+
+["privacy", "disclose", "brand_content", "brand_organic"].forEach(id => $(id).addEventListener("change", update));
+$("post").onclick = post;
+$("save").onclick = save;
+load();
+</script>
+</body>
+</html>
